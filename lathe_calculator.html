@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旋盤加工時間計算</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #0d0f12;
+      --panel:     #141820;
+      --border:    #2a3040;
+      --accent:    #e8a020;
+      --accent2:   #4fc3f7;
+      --text:      #c8d0dc;
+      --text-dim:  #5a6578;
+      --green:     #4caf82;
+      --red:       #e05050;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Noto Sans JP', sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      width: 100%;
+      max-width: 760px;
+      margin-bottom: 36px;
+      position: relative;
+    }
+    .header-tag {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.18em;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: clamp(22px, 4vw, 34px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fff;
+      line-height: 1.1;
+    }
+    h1 span { color: var(--accent); }
+    .subtitle {
+      margin-top: 8px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+    }
+    .header-line {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, var(--accent) 0%, var(--border) 60%, transparent 100%);
+      margin-top: 16px;
+    }
+
+    /* ── Card ── */
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 28px 32px;
+      margin-bottom: 20px;
+      position: relative;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: var(--accent);
+      border-radius: 4px 0 0 4px;
+    }
+    .section-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.18em;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Grid layout ── */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px 28px;
+    }
+    @media (max-width: 520px) {
+      .input-grid { grid-template-columns: 1fr; }
+      .card { padding: 20px 18px; }
+    }
+    .full-col { grid-column: 1 / -1; }
+
+    /* ── Form elements ── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label {
+      font-size: 12px;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+    }
+
+    select, input[type="number"] {
+      background: #0d0f12;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 14px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(232,160,32,0.12);
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a6578' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+      cursor: pointer;
+    }
+    .unit {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    /* ── Material chips ── */
+    .material-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 520px) { .material-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .mat-btn {
+      background: #0d0f12;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text-dim);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      padding: 12px 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.18s;
+      line-height: 1.35;
+    }
+    .mat-btn:hover { border-color: var(--accent); color: var(--text); }
+    .mat-btn.active {
+      border-color: var(--accent);
+      background: rgba(232,160,32,0.1);
+      color: var(--accent);
+    }
+    .mat-btn .mat-name { font-size: 13px; font-weight: bold; }
+    .mat-btn .mat-vc { font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+    .mat-btn.active .mat-vc { color: var(--accent2); }
+
+    /* ── Button ── */
+    .calc-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: #0d0f12;
+      border: none;
+      border-radius: 3px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 0.15em;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .calc-btn:hover { opacity: 0.88; }
+    .calc-btn:active { transform: scale(0.99); }
+
+    /* ── Result ── */
+    .result-card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 28px 32px;
+      display: none;
+    }
+    .result-card.visible { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .result-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px; height: 100%;
+      background: var(--green);
+      border-radius: 4px 0 0 4px;
+    }
+    .result-card { position: relative; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 520px) { .result-grid { grid-template-columns: 1fr; } }
+
+    .result-item {
+      background: #0d0f12;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 16px 18px;
+    }
+    .result-item .r-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      margin-bottom: 6px;
+    }
+    .result-item .r-value {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 28px;
+      color: #fff;
+      line-height: 1;
+    }
+    .result-item .r-value.accent { color: var(--accent); }
+    .result-item .r-value.green  { color: var(--green); }
+    .result-item .r-value.blue   { color: var(--accent2); }
+    .result-item .r-unit {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .formula-box {
+      background: #0d0f12;
+      border: 1px dashed var(--border);
+      border-radius: 3px;
+      padding: 12px 16px;
+      margin-top: 16px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.7;
+    }
+    .formula-box span { color: var(--accent2); }
+
+    .error-msg {
+      background: rgba(224,80,80,0.1);
+      border: 1px solid var(--red);
+      border-radius: 3px;
+      padding: 12px 16px;
+      color: var(--red);
+      font-size: 13px;
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-tag">// MACHINING CALCULATOR v1.0</div>
+  <h1>旋盤 <span>加工時間</span> 計算</h1>
+  <p class="subtitle">LATHE TURNING TIME &amp; SPINDLE SPEED CALCULATOR</p>
+  <div class="header-line"></div>
+</header>
+
+<!-- Material Select -->
+<div class="card">
+  <div class="section-label">01 — 材質選択</div>
+  <div class="material-grid" id="matGrid">
+    <button class="mat-btn active" data-mat="mild" onclick="selectMat(this)">
+      <div class="mat-name">軟鋼</div>
+      <div class="mat-vc">Vc: 100–150 m/min</div>
+    </button>
+    <button class="mat-btn" data-mat="hard" onclick="selectMat(this)">
+      <div class="mat-name">硬鋼</div>
+      <div class="mat-vc">Vc: 50–100 m/min</div>
+    </button>
+    <button class="mat-btn" data-mat="sus" onclick="selectMat(this)">
+      <div class="mat-name">ステンレス</div>
+      <div class="mat-vc">Vc: 80–120 m/min</div>
+    </button>
+    <button class="mat-btn" data-mat="al" onclick="selectMat(this)">
+      <div class="mat-name">アルミ</div>
+      <div class="mat-vc">Vc: 200–500 m/min</div>
+    </button>
+  </div>
+</div>
+
+<!-- Inputs -->
+<div class="card">
+  <div class="section-label">02 — ワーク寸法 &amp; 加工条件</div>
+  <div class="input-grid">
+    <div class="field">
+      <label>ワーク外径 D</label>
+      <input type="number" id="diameter" placeholder="例: 50" min="0.1" step="0.1">
+      <div class="unit">単位: mm</div>
+    </div>
+    <div class="field">
+      <label>加工長さ L</label>
+      <input type="number" id="length" placeholder="例: 200" min="0.1" step="0.1">
+      <div class="unit">単位: mm</div>
+    </div>
+    <div class="field">
+      <label>１回転あたりの送り f</label>
+      <input type="number" id="feed" placeholder="例: 0.2" min="0.01" step="0.01">
+      <div class="unit">単位: mm/rev</div>
+    </div>
+    <div class="field">
+      <label>切削速度 Vc（任意）</label>
+      <input type="number" id="vc_custom" placeholder="空白=推奨値を使用" min="1" step="1">
+      <div class="unit">単位: m/min（空白で推奨値）</div>
+    </div>
+  </div>
+</div>
+
+<!-- Action -->
+<div class="card">
+  <div class="error-msg" id="errMsg"></div>
+  <button class="calc-btn" onclick="calculate()">▶ 計算実行</button>
+</div>
+
+<!-- Result -->
+<div class="result-card" id="resultCard">
+  <div class="section-label">03 — 計算結果</div>
+  <div class="result-grid">
+    <div class="result-item">
+      <div class="r-label">使用切削速度 Vc</div>
+      <div class="r-value accent" id="res_vc">—</div>
+      <div class="r-unit">m/min</div>
+    </div>
+    <div class="result-item">
+      <div class="r-label">主軸回転数 N</div>
+      <div class="r-value accent" id="res_n">—</div>
+      <div class="r-unit">rpm</div>
+    </div>
+    <div class="result-item">
+      <div class="r-label">テーブル送り速度 Vf</div>
+      <div class="r-value blue" id="res_vf">—</div>
+      <div class="r-unit">mm/min</div>
+    </div>
+    <div class="result-item">
+      <div class="r-label">切削時間 T</div>
+      <div class="r-value green" id="res_t">—</div>
+      <div class="r-unit">分 (min)</div>
+    </div>
+  </div>
+  <div class="formula-box" id="formulaBox"></div>
+</div>
+
+<script>
+  /* ─── Material data ─── */
+  const MATERIALS = {
+    mild: { name: '軟鋼',       vc: 120 },
+    hard: { name: '硬鋼（工具鋼）', vc: 70  },
+    sus:  { name: 'ステンレス',  vc: 100 },
+    al:   { name: 'アルミ',     vc: 300 },
+  };
+
+  let selectedMat = 'mild';
+
+  function selectMat(btn) {
+    document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedMat = btn.dataset.mat;
+  }
+
+  /* ─── Calculation ─── */
+  function calculate() {
+    const errEl = document.getElementById('errMsg');
+    errEl.classList.remove('visible');
+
+    const D  = parseFloat(document.getElementById('diameter').value);
+    const L  = parseFloat(document.getElementById('length').value);
+    const f  = parseFloat(document.getElementById('feed').value);
+    const vcInput = document.getElementById('vc_custom').value;
+
+    // Validation
+    const errors = [];
+    if (isNaN(D) || D <= 0) errors.push('・ワーク外径 D を正しく入力してください');
+    if (isNaN(L) || L <= 0) errors.push('・加工長さ L を正しく入力してください');
+    if (isNaN(f) || f <= 0) errors.push('・送り f を正しく入力してください');
+
+    if (errors.length) {
+      errEl.innerHTML = errors.join('<br>');
+      errEl.classList.add('visible');
+      return;
+    }
+
+    const mat = MATERIALS[selectedMat];
+    const Vc  = (vcInput !== '' && !isNaN(parseFloat(vcInput)))
+                  ? parseFloat(vcInput)
+                  : mat.vc;
+
+    // N = (Vc × 1000) / (π × D)   [rpm]
+    const N  = (Vc * 1000) / (Math.PI * D);
+    // Vf = N × f                   [mm/min]
+    const Vf = N * f;
+    // T  = L / Vf                  [min]
+    const T  = L / Vf;
+
+    // Display
+    document.getElementById('res_vc').textContent = Vc.toFixed(1);
+    document.getElementById('res_n').textContent  = Math.round(N).toLocaleString();
+    document.getElementById('res_vf').textContent = Vf.toFixed(1);
+    document.getElementById('res_t').textContent  = T.toFixed(3);
+
+    document.getElementById('formulaBox').innerHTML =
+      `<span>// 計算式</span><br>` +
+      `N  = (Vc × 1000) / (π × D) = (${Vc} × 1000) / (π × ${D}) = <span>${Math.round(N).toLocaleString()} rpm</span><br>` +
+      `Vf = N × f = ${Math.round(N)} × ${f} = <span>${Vf.toFixed(1)} mm/min</span><br>` +
+      `T  = L / Vf = ${L} / ${Vf.toFixed(1)} = <span>${T.toFixed(3)} min</span><br>` +
+      `<br><span>// 材質</span>: ${mat.name} — 推奨 Vc: ${mat.vc} m/min`;
+
+    const rc = document.getElementById('resultCard');
+    rc.classList.add('visible');
+    rc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /* Enter key shortcut */
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); });
+</script>
+</body>
+</html>
